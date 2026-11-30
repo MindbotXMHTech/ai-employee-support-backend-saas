@@ -56,11 +56,17 @@ jobs:
       - name: Install postgresql-client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
 
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          # Pinned. An unpinned npx install takes the newest CLI on every run.
+          version: 3.2.0
+
       - name: Start Supabase Local
-        run: npx --yes supabase start
+        run: supabase start
 
       - name: Reset local database
-        run: npx --yes supabase db reset
+        run: supabase db reset
 
       - name: Integration tests
         run: npm run test:integration
