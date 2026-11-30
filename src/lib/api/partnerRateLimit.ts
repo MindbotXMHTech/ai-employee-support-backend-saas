@@ -21,23 +21,29 @@ export function readPartnerRateLimitAddress(headers: {
   return partnerRateLimitAddress(headers, process.env.VERCEL === "1" ? "vercel" : "untrusted");
 }
 
+export type PartnerProvisionBudgetScope = "address" | "company" | "all";
+
 export function checkPartnerProvisionRateLimit(input: {
   ip: string | null;
   companyCode?: string | null;
+  scope?: PartnerProvisionBudgetScope;
 }): { ok: true } | { ok: false; retryAfterSec: number } {
   const now = Date.now();
+  const scope = input.scope ?? "all";
   const { ipKey, companyCodeKey } = buildPartnerRateLimitKeys(input);
 
-  const ipStep = consumeRateLimit(
-    buckets.get(ipKey),
-    PARTNER_RATE_LIMIT_MAX_PER_IP,
-    PARTNER_RATE_LIMIT_WINDOW_MS,
-    now,
-  );
-  buckets.set(ipKey, ipStep.bucket);
-  if (!ipStep.ok) return { ok: false, retryAfterSec: ipStep.retryAfterSec };
+  if (scope !== "company") {
+    const ipStep = consumeRateLimit(
+      buckets.get(ipKey),
+      PARTNER_RATE_LIMIT_MAX_PER_IP,
+      PARTNER_RATE_LIMIT_WINDOW_MS,
+      now,
+    );
+    buckets.set(ipKey, ipStep.bucket);
+    if (!ipStep.ok) return { ok: false, retryAfterSec: ipStep.retryAfterSec };
+  }
 
-  if (companyCodeKey) {
+  if (scope !== "address" && companyCodeKey) {
     const codeStep = consumeRateLimit(
       buckets.get(companyCodeKey),
       PARTNER_RATE_LIMIT_MAX_PER_COMPANY_CODE,
