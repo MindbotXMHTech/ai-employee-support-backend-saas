@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "dev:local": "dotenv -e .env -- next dev",
+    "dev:local": "dotenv -e .env.local -- next dev",
+    "dev:prod": "dotenv -e .env -- next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

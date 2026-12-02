@@ -1,3 +1,19 @@
+/** Stored on ai_session_events.op. Chat spends are consume. */
+export const AI_SESSION_EVENT_OPS = ["set_base", "add_topup", "reset_base", "consume"] as const;
+
+export type AiSessionEventOp = (typeof AI_SESSION_EVENT_OPS)[number];
+
+/** Stored on ai_session_events.outcome. company_code_not_found is not a row. */
+export const AI_SESSION_EVENT_OUTCOMES = [
+  "applied",
+  "replayed",
+  "exhausted",
+  "not_provisioned",
+  "event_id_conflict",
+] as const;
+
+export type AiSessionEventOutcome = (typeof AI_SESSION_EVENT_OUTCOMES)[number];
+
 export const AI_SESSION_CONSUME_OUTCOMES = [
   "consumed_base",
   "consumed_topup",
@@ -40,6 +56,11 @@ export interface SessionAvailability {
   baseRemaining: number;
   topupRemaining: number;
   remaining: number;
+}
+
+/** Sessions already spent. base_used counts base spends. topup_used counts topup spends. */
+export function sessionsUsed(counters: { base_used: number; topup_used: number }): number {
+  return counters.base_used + counters.topup_used;
 }
 
 /** setBase may lower base_limit below base_used. That stored row is valid. */

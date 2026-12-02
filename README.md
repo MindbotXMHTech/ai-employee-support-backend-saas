@@ -107,13 +107,12 @@ cp .env.example .env
 
 With Supabase CLI 2.x, `status` prints **Publishable** and **Secret** keys (`sb_publishable_*` / `sb_secret_*`). Put the Publishable value in `NEXT_PUBLIC_SUPABASE_ANON_KEY` and the Secret in `SUPABASE_SERVICE_ROLE_KEY` in the same edit—do not mix them with the older demo JWT anon key (`eyJ...`) or PostgREST may return `PGRST301`.
 
-Run dev server (loads `.env` first — useful with local Supabase):
+Run the dev server against one env file. `dev:local` loads `.env.local` first. `dev:prod` loads `.env` first. Next.js still reads the other file, but it does not replace a variable that the script already set.
 
 ```bash
 npm run dev:local -- -p 4000
+npm run dev:prod -- -p 4000
 ```
-
-If **`.env.local` exists**, Next.js still loads it in development (`Environments: .env.local, .env`). For any **duplicate variable name**, **`.env.local` wins** over `.env`. So either: keep Supabase keys in **only one** of the two files, or give them the **same** values in both. Otherwise `npm run dev:local` can look like it “uses `.env`” while runtime still picks remote/wrong keys from `.env.local`.
 
 Or without forcing `.env` load order:
 
@@ -821,6 +820,7 @@ Company Admin does not have AI settings access.
 
 ```bash
 npm run dev:local -- -p 4000
+npm run dev:prod -- -p 4000
 npm run dev -- -p 4000
 npm run lint
 npm test
