@@ -27,7 +27,28 @@ const RPC = {
   addTopup: "add_ai_session_topup",
   resetBase: "reset_ai_session_base",
   applyPartnerOp: "apply_partner_ai_session_op",
+  getPeriodUsage: "get_ai_session_period_usage",
 } as const;
+
+export async function getPeriodUsage(
+  tenantId: string,
+  dateFrom: string,
+  dateTo: string,
+): Promise<{ sessions_used: number; base_limit: number } | null> {
+  const rows = rowsOf(
+    await callRpc(RPC.getPeriodUsage, {
+      p_tenant_id: tenantId,
+      p_date_from: dateFrom,
+      p_date_to: dateTo,
+    }),
+  );
+  if (rows.length === 0) return null;
+  const row = recordOf(onlyRow(rows));
+  return {
+    sessions_used: parseBigCount(row.sessions_used, "sessions_used"),
+    base_limit: parseCounter(row.base_limit, "base_limit"),
+  };
+}
 
 export async function getQuota(tenantId: string): Promise<AiSessionQuota | null> {
   const rows = rowsOf(await callRpc(RPC.getQuota, { tenant_id: tenantId }));
@@ -149,6 +170,19 @@ function recordOf(value: unknown): Record<string, unknown> {
     throw new Error("Invalid AI session quota row");
   }
   return value;
+}
+
+function parseBigCount(value: unknown, field: string): number {
+  const numeric = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+  if (
+    typeof numeric !== "number" ||
+    !Number.isInteger(numeric) ||
+    numeric < 0 ||
+    numeric > Number.MAX_SAFE_INTEGER
+  ) {
+    throw new Error(`Invalid ${field}`);
+  }
+  return numeric;
 }
 
 function parseCounter(value: unknown, field: string): number {

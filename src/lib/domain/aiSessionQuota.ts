@@ -63,16 +63,77 @@ export interface AiSessionSnapshot {
   remaining: number;
 }
 
+export interface AiSessionPeriodUsage {
+  date_from: string;
+  date_to: string;
+  sessions_used: number;
+  base_limit: number;
+}
+
 export type AiSessionUsageBody =
   | { ai_session: null; message: string }
-  | { ai_session: AiSessionSnapshot };
+  | { ai_session: AiSessionSnapshot }
+  | { ai_session: AiSessionSnapshot; period: AiSessionPeriodUsage };
 
-/** Same body as GET /api/v2/usage. A missing row is null. Counters are not spent here. */
-export function toAiSessionUsageBody(row: AiSessionQuotaCounters | null): AiSessionUsageBody {
+export type UsageQuery =
+  | { kind: "live" }
+  | { kind: "period"; dateFrom: string; dateTo: string }
+  | { kind: "invalid"; message: string };
+
+const USAGE_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function isUsageDay(value: string): boolean {
+  const match = USAGE_DAY.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() + 1 === month &&
+    parsed.getUTCDate() === day
+  );
+}
+
+const BOTH_DATES_MESSAGE = "date_from and date_to must both be set or both be omitted";
+
+/** Both parameters absent is the live balance. A blank value is not absent. */
+export function parseUsageQuery(params: { get(name: string): string | null }): UsageQuery {
+  const rawFrom = params.get("date_from");
+  const rawTo = params.get("date_to");
+  if (rawFrom === null && rawTo === null) return { kind: "live" };
+
+  const dateFrom = rawFrom?.trim() ?? "";
+  const dateTo = rawTo?.trim() ?? "";
+  if (dateFrom === "" || dateTo === "") {
+    return { kind: "invalid", message: BOTH_DATES_MESSAGE };
+  }
+  if (!isUsageDay(dateFrom) || !isUsageDay(dateTo)) {
+    return { kind: "invalid", message: "Invalid date_from or date_to; use YYYY-MM-DD" };
+  }
+  if (dateFrom > dateTo) {
+    return { kind: "invalid", message: "date_from must not be after date_to" };
+  }
+  return { kind: "period", dateFrom, dateTo };
+}
+
+/** Same body as GET /api/v2/usage. A missing row is null. A period is attached only when asked and the row exists. */
+export function toAiSessionUsageResponse(
+  row: AiSessionQuotaCounters | null,
+  period: AiSessionPeriodUsage | null,
+): AiSessionUsageBody {
   if (row === null) {
     return { ai_session: null, message: AI_SESSION_NOT_PROVISIONED_MESSAGE };
   }
-  return { ai_session: toAiSessionSnapshot(row) };
+  const aiSession = toAiSessionSnapshot(row);
+  if (period === null) return { ai_session: aiSession };
+  return { ai_session: aiSession, period };
+}
+
+/** Live balance. Counters are not spent here. */
+export function toAiSessionUsageBody(row: AiSessionQuotaCounters | null): AiSessionUsageBody {
+  return toAiSessionUsageResponse(row, null);
 }
 
 export function toAiSessionSnapshot(counters: AiSessionQuotaCounters): AiSessionSnapshot {

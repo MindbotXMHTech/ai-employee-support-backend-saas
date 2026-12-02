@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_SESSION_NOT_PROVISIONED_MESSAGE, checkAiSessionQuota, computeSessionAvailability, toAiSessionSnapshot, toAiSessionUsageBody } from "./aiSessionQuota";
+import { AI_SESSION_NOT_PROVISIONED_MESSAGE, checkAiSessionQuota, computeSessionAvailability, parseUsageQuery, toAiSessionSnapshot, toAiSessionUsageBody, toAiSessionUsageResponse } from "./aiSessionQuota";
 
 describe("computeSessionAvailability", () => {
   it("returns zeros when every counter is zero", () => {
@@ -53,6 +53,49 @@ describe("computeSessionAvailability", () => {
   });
 });
 
+describe("parseUsageQuery", () => {
+  function params(query: string) {
+    return new URLSearchParams(query);
+  }
+
+  it("treats omitted dates as the live balance", () => {
+    expect(parseUsageQuery(params(""))).toEqual({ kind: "live" });
+  });
+
+  it("rejects a blank date that was sent", () => {
+    const message = "date_from and date_to must both be set or both be omitted";
+    for (const query of ["date_from=", "date_to=", "date_from=&date_to=", "date_from=%20&date_to=%20"]) {
+      const result = parseUsageQuery(params(query));
+      expect(result).toEqual({ kind: "invalid", message });
+    }
+  });
+
+  it("accepts an inclusive calendar range", () => {
+    expect(parseUsageQuery(params("date_from=2026-03-01&date_to=2026-03-31"))).toEqual({
+      kind: "period",
+      dateFrom: "2026-03-01",
+      dateTo: "2026-03-31",
+    });
+  });
+
+  it("rejects one date, a bad day, and a reversed range", () => {
+    const message = (query: string) => {
+      const result = parseUsageQuery(params(query));
+      if (result.kind !== "invalid") throw new Error(`expected invalid for ${query}`);
+      return result.message;
+    };
+    expect(message("date_from=2026-03-01")).toBe(
+      "date_from and date_to must both be set or both be omitted",
+    );
+    expect(message("date_from=2026-02-31&date_to=2026-03-01")).toBe(
+      "Invalid date_from or date_to; use YYYY-MM-DD",
+    );
+    expect(message("date_from=2026-04-01&date_to=2026-03-01")).toBe(
+      "date_from must not be after date_to",
+    );
+  });
+});
+
 describe("checkAiSessionQuota", () => {
   it("treats a missing row as not enrolled", () => {
     expect(checkAiSessionQuota(null)).toEqual({ enrolled: false });
@@ -84,6 +127,26 @@ describe("checkAiSessionQuota", () => {
   it("maps counters to the usage snapshot without spending", () => {
     expect(toAiSessionUsageBody({ base_limit: 10, base_used: 4, topup_balance: 3 })).toEqual({
       ai_session: { base_remaining: 6, topup_balance: 3, remaining: 9 },
+    });
+    expect(
+      toAiSessionUsageResponse(
+        { base_limit: 150, base_used: 40, topup_balance: 0 },
+        { date_from: "2026-03-01", date_to: "2026-03-31", sessions_used: 110, base_limit: 150 },
+      ),
+    ).toEqual({
+      ai_session: { base_remaining: 110, topup_balance: 0, remaining: 110 },
+      period: { date_from: "2026-03-01", date_to: "2026-03-31", sessions_used: 110, base_limit: 150 },
+    });
+    expect(
+      toAiSessionUsageResponse(null, {
+        date_from: "2026-03-01",
+        date_to: "2026-03-31",
+        sessions_used: 110,
+        base_limit: 150,
+      }),
+    ).toEqual({
+      ai_session: null,
+      message: AI_SESSION_NOT_PROVISIONED_MESSAGE,
     });
     expect(toAiSessionSnapshot({ base_limit: 10, base_used: 4, topup_balance: 3 })).toEqual({
       base_remaining: 6,

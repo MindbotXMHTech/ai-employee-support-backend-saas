@@ -45,7 +45,7 @@ v2 does not use the message-count path. Do not put message quota, `enforceTenant
 | | v1 | v2 |
 |--|----|----|
 | Chat | `POST /api/v1/chat` → `handleChatRequest` | `POST /api/v2/chat` spends one session. It does not call the model. |
-| Usage | `GET /api/v1/usage` message counters | `GET /api/v2/usage` reads the AI session balance |
+| Usage | `GET /api/v1/usage` message counters | `GET /api/v2/usage` reads the live AI session balance. Optional `date_from` and `date_to` (`YYYY-MM-DD`, both or neither; a blank value is invalid) add `period.sessions_used` and `period.base_limit` for that Asia/Bangkok range. |
 | Identity | `external_user_id` plus an employee link | `company_code` text and `x-central-bot-secret` only |
 | Gate | entitlement, then `checkMessageQuota` | `event_id` claimed with the spend. A retry after `applied` does not spend again. `exhausted` and `not_provisioned` release the id. |
 | Success body | chat reply plus `quota` | `ai_session` plus `outcome` (`applied`, `replayed`, `exhausted`, `not_provisioned`) |
