@@ -2,11 +2,10 @@ import { MetricCard } from "@/components/admin/metric-card";
 import { PageHeader } from "@/components/admin/page-header";
 import { SessionUsageTable } from "@/components/admin/session-tables";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { bangkokSessionMonth } from "@/lib/sessionMonth";
 import { loadSessionUsage } from "@/lib/services/platformAiSessionService";
 
 export default async function SessionUsagePage() {
-  const usage = await loadSessionUsage(bangkokSessionMonth(new Date()));
+  const usage = await loadSessionUsage();
   return (
     <>
       <PageHeader title="Platform Usage" description="ยอด AI session จาก tenant_ai_session_quota" />

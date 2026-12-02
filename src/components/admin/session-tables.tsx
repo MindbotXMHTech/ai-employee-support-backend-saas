@@ -32,7 +32,6 @@ export function SessionOverviewTable({ rows }: { rows: SessionTenantView[] }) {
           id: "used",
           header: "Sessions Used",
           valueKind: "number",
-          firstDirection: "desc",
           cell: (row) => quotaNumber(row.quota ? sessionsUsed({ base_used: row.quota.baseUsed, topup_used: row.quota.topupUsed }) : null),
           text: (row) => quotaNumber(row.quota ? sessionsUsed({ base_used: row.quota.baseUsed, topup_used: row.quota.topupUsed }) : null),
           sortValue: (row) => (row.quota ? sessionsUsed({ base_used: row.quota.baseUsed, topup_used: row.quota.topupUsed }) : null),
@@ -41,7 +40,6 @@ export function SessionOverviewTable({ rows }: { rows: SessionTenantView[] }) {
           id: "baseLimit",
           header: "Base Limit",
           valueKind: "number",
-          firstDirection: "desc",
           cell: (row) => quotaNumber(row.quota?.baseLimit ?? null),
           text: (row) => quotaNumber(row.quota?.baseLimit ?? null),
           sortValue: (row) => row.quota?.baseLimit ?? null,
@@ -50,7 +48,6 @@ export function SessionOverviewTable({ rows }: { rows: SessionTenantView[] }) {
           id: "topupBalance",
           header: "Topup Balance",
           valueKind: "number",
-          firstDirection: "desc",
           cell: (row) => quotaNumber(row.quota?.topupBalance ?? null),
           text: (row) => quotaNumber(row.quota?.topupBalance ?? null),
           sortValue: (row) => row.quota?.topupBalance ?? null,
@@ -91,7 +88,6 @@ export function SessionTenantsTable({ rows }: { rows: SessionTenantView[] }) {
           id: "base",
           header: "Base",
           valueKind: "number",
-          firstDirection: "desc",
           cell: (row) => (row.quota ? `${row.quota.baseUsed}/${row.quota.baseLimit}` : missing),
           text: (row) => (row.quota ? `${row.quota.baseUsed}/${row.quota.baseLimit}` : ""),
           sortValue: (row) => row.quota?.baseUsed ?? null,
@@ -100,7 +96,6 @@ export function SessionTenantsTable({ rows }: { rows: SessionTenantView[] }) {
           id: "topupBalance",
           header: "Topup Balance",
           valueKind: "number",
-          firstDirection: "desc",
           cell: (row) => quotaNumber(row.quota?.topupBalance ?? null),
           text: (row) => quotaNumber(row.quota?.topupBalance ?? null),
           sortValue: (row) => row.quota?.topupBalance ?? null,
@@ -109,7 +104,6 @@ export function SessionTenantsTable({ rows }: { rows: SessionTenantView[] }) {
           id: "topupUsed",
           header: "Topup Used",
           valueKind: "number",
-          firstDirection: "desc",
           cell: (row) => quotaNumber(row.quota?.topupUsed ?? null),
           text: (row) => quotaNumber(row.quota?.topupUsed ?? null),
           sortValue: (row) => row.quota?.topupUsed ?? null,
@@ -175,7 +169,6 @@ export function SessionAuditTable({ rows }: { rows: NamedSessionEvent[] }) {
           id: "created",
           header: "Created",
           valueKind: "date",
-          firstDirection: "desc",
           cell: (row) => formatShortTimestamp(row.createdAt),
           text: (row) => formatShortTimestamp(row.createdAt),
           sortValue: (row) => row.createdAt,
@@ -230,7 +223,6 @@ function numberColumn<Row>(
 ): {
   id: string;
   header: string;
-  firstDirection: "desc";
   valueKind: "number";
   cell: (row: Row) => string;
   text: (row: Row) => string;
@@ -239,7 +231,6 @@ function numberColumn<Row>(
   return {
     id,
     header,
-    firstDirection: "desc",
     valueKind: "number",
     cell: (row) => quotaNumber(value(row)),
     text: (row) => quotaNumber(value(row)),

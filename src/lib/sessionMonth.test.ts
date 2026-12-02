@@ -3,11 +3,8 @@ import {
   bangkokCalendarDay,
   bangkokDay,
   bangkokSessionMonth,
-  compareSessionMonths,
   formatShortTimestamp,
-  parseSessionMonth,
   sessionMonthCells,
-  sessionMonthEndsAt,
   sessionMonthKey,
   sessionMonthStartsAt,
   shiftSessionMonth,
@@ -21,17 +18,9 @@ describe("session month", () => {
     expect(bangkokDay(decemberNoonBangkok)).toBe(2);
   });
 
-  it("keeps a past month and clamps a future one", () => {
-    expect(parseSessionMonth("2026-11", decemberNoonBangkok)).toEqual({ year: 2026, month: 11 });
-    expect(parseSessionMonth("2027-01", decemberNoonBangkok)).toEqual({ year: 2026, month: 12 });
-    expect(parseSessionMonth("2026-13", decemberNoonBangkok)).toEqual({ year: 2026, month: 12 });
+  it("starts December at midnight Thailand time", () => {
     expect(sessionMonthKey({ year: 2026, month: 11 })).toBe("2026-11");
-  });
-
-  it("ends a month at midnight Thailand time on the next first", () => {
     expect(sessionMonthStartsAt({ year: 2026, month: 12 }).toISOString()).toBe("2026-11-30T17:00:00.000Z");
-    expect(sessionMonthEndsAt({ year: 2026, month: 12 }).toISOString()).toBe("2026-12-31T17:00:00.000Z");
-    expect(sessionMonthEndsAt({ year: 2026, month: 11 }).toISOString()).toBe("2026-11-30T17:00:00.000Z");
   });
 
   it("starts December 2026 on Tuesday", () => {
@@ -39,7 +28,6 @@ describe("session month", () => {
     expect(cells.slice(0, 7)).toEqual([null, null, 1, 2, 3, 4, 5]);
     expect(cells.filter((day) => day !== null)).toHaveLength(31);
     expect(shiftSessionMonth({ year: 2026, month: 1 }, -1)).toEqual({ year: 2025, month: 12 });
-    expect(compareSessionMonths({ year: 2026, month: 11 }, { year: 2026, month: 12 })).toBeLessThan(0);
   });
 
   it("formats a timestamp as a short Thailand time", () => {

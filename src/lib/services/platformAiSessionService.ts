@@ -12,17 +12,11 @@ import {
   type SessionQuotaTotals,
   type SessionTenantView,
 } from "@/lib/platformAiSession";
-import {
-  bangkokSessionMonth,
-  compareSessionMonths,
-  sessionMonthEndsAt,
-  type SessionMonth,
-} from "@/lib/sessionMonth";
 import { createSupabaseServiceClient, hasSupabaseConfig } from "@/lib/supabase/server";
 
 const EVENT_PAGE_SIZE = 50;
 
-export async function loadSessionOverview(month: SessionMonth): Promise<{
+export async function loadSessionOverview(): Promise<{
   totalTenants: number;
   activeTenants: number;
   totals: SessionQuotaTotals;
@@ -30,7 +24,7 @@ export async function loadSessionOverview(month: SessionMonth): Promise<{
 }> {
   const [labels, quotas, counts] = await Promise.all([
     loadTenantLabels(),
-    loadQuotasForMonth(month),
+    loadSessionQuotas(),
     loadTenantCounts(),
   ]);
   return {
@@ -41,17 +35,20 @@ export async function loadSessionOverview(month: SessionMonth): Promise<{
   };
 }
 
-export async function loadSessionTenantRows(month: SessionMonth): Promise<SessionTenantView[]> {
+export async function loadSessionTenantRows(): Promise<SessionTenantView[]> {
   const [labels, codes, quotas] = await Promise.all([
     loadTenantLabels(),
     loadCompanyCodes(),
-    loadQuotasForMonth(month),
+    loadSessionQuotas(),
   ]);
   return sessionTenants(labels, codes, quotas);
 }
 
-export async function loadSessionUsage(month: SessionMonth): Promise<{ totals: SessionQuotaTotals; rows: SessionTenantView[] }> {
-  const rows = (await loadSessionTenantRows(month)).filter((row): row is SessionTenantView & { quota: SessionQuota } => row.quota !== null);
+export async function loadSessionUsage(): Promise<{ totals: SessionQuotaTotals; rows: SessionTenantView[] }> {
+  const [labels, quotas] = await Promise.all([loadTenantLabels(), loadSessionQuotas()]);
+  const rows = sessionTenants(labels, [], quotas).filter(
+    (row): row is SessionTenantView & { quota: SessionQuota } => row.quota !== null,
+  );
   return {
     totals: summarizeSessionQuotas(rows.map((row) => row.quota)),
     rows,
@@ -67,22 +64,6 @@ export async function loadSessionEvents(): Promise<NamedSessionEvent[]> {
   ]);
   if (error) throw new Error(error.message);
   return nameSessionEvents(parseSessionEvents(data), labels);
-}
-
-async function loadQuotasForMonth(month: SessionMonth): Promise<SessionQuota[]> {
-  const now = new Date();
-  if (compareSessionMonths(month, bangkokSessionMonth(now)) === 0) return loadSessionQuotas();
-  return loadBalancesAsOf(sessionMonthEndsAt(month));
-}
-
-async function loadBalancesAsOf(before: Date): Promise<SessionQuota[]> {
-  if (!hasSupabaseConfig()) return [];
-  const supabase = createSupabaseServiceClient();
-  const { data, error } = await supabase.rpc("list_ai_session_balances_as_of", {
-    p_before: before.toISOString(),
-  });
-  if (error) throw new Error(error.message);
-  return parseSessionQuotas(data);
 }
 
 async function loadSessionQuotas(): Promise<SessionQuota[]> {

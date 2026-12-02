@@ -1,11 +1,10 @@
 import { PageHeader } from "@/components/admin/page-header";
 import { SessionTenantsTable } from "@/components/admin/session-tables";
 import { Card, CardContent } from "@/components/ui/card";
-import { bangkokSessionMonth } from "@/lib/sessionMonth";
 import { loadSessionTenantRows } from "@/lib/services/platformAiSessionService";
 
 export default async function SessionTenantsPage() {
-  const tenants = await loadSessionTenantRows(bangkokSessionMonth(new Date()));
+  const tenants = await loadSessionTenantRows();
   return (
     <>
       <PageHeader

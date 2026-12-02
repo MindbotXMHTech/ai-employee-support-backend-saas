@@ -1,5 +1,5 @@
 const BANGKOK = "Asia/Bangkok";
-const MONTH_KEY = /^(\d{4})-(\d{2})$/;
+const BANGKOK_AHEAD_OF_UTC_MS = 7 * 60 * 60 * 1000;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
 export type SessionMonth = {
@@ -23,23 +23,8 @@ export function bangkokDay(now: Date): number {
   return Number(new Intl.DateTimeFormat("en-US", { timeZone: BANGKOK, day: "numeric" }).format(now));
 }
 
-/** A future month becomes the current Bangkok month. Anything else unreadable does too. */
-export function parseSessionMonth(value: string | undefined, now: Date): SessionMonth {
-  const current = bangkokSessionMonth(now);
-  const match = value ? MONTH_KEY.exec(value) : null;
-  if (!match) return current;
-  const month = { year: Number(match[1]), month: Number(match[2]) };
-  if (month.month < 1 || month.month > 12) return current;
-  if (compareSessionMonths(month, current) > 0) return current;
-  return month;
-}
-
 export function sessionMonthKey(month: SessionMonth): string {
   return `${month.year}-${String(month.month).padStart(2, "0")}`;
-}
-
-export function compareSessionMonths(left: SessionMonth, right: SessionMonth): number {
-  return left.year * 12 + left.month - (right.year * 12 + right.month);
 }
 
 export function shiftSessionMonth(month: SessionMonth, delta: number): SessionMonth {
@@ -48,14 +33,8 @@ export function shiftSessionMonth(month: SessionMonth, delta: number): SessionMo
   return { year, month: index - year * 12 + 1 };
 }
 
-/** 00:00 Asia/Bangkok on the first day of the month. */
 export function sessionMonthStartsAt(month: SessionMonth): Date {
-  return new Date(Date.UTC(month.year, month.month - 1, 1, -7, 0, 0));
-}
-
-/** 00:00 Asia/Bangkok on the first day of the next month. Events before this belong to the month. */
-export function sessionMonthEndsAt(month: SessionMonth): Date {
-  return sessionMonthStartsAt(shiftSessionMonth(month, 1));
+  return new Date(Date.UTC(month.year, month.month - 1, 1) - BANGKOK_AHEAD_OF_UTC_MS);
 }
 
 export function sessionMonthTitle(month: SessionMonth): string {
@@ -64,14 +43,6 @@ export function sessionMonthTitle(month: SessionMonth): string {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(month.year, month.month - 1, 1, 12)));
-}
-
-export function sessionMonthCaption(month: SessionMonth, now: Date): string {
-  const title = sessionMonthTitle(month);
-  if (compareSessionMonths(month, bangkokSessionMonth(now)) === 0) {
-    return `ยอด Base และ top-up ของ ${title} จนถึงตอนนี้ ตามเวลาไทย`;
-  }
-  return `ยอด Base และ top-up ณ สิ้นเดือน ${title} ตามเวลาไทย`;
 }
 
 export function sessionMonthCells(month: SessionMonth): Array<number | null> {

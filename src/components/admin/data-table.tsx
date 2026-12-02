@@ -14,9 +14,7 @@ export type DataColumn<Row> = {
   cell: (row: Row) => ReactNode;
   text: (row: Row) => string;
   sortValue?: (row: Row) => string | number | null;
-  /** Shown beside the column name in the sort menu. Date columns open a calendar in the filter bar. */
   valueKind?: "text" | "number" | "date";
-  firstDirection?: SortDirection;
   className?: string;
   searchable?: boolean;
   options?: readonly string[];

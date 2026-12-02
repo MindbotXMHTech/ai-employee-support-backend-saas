@@ -2,11 +2,10 @@ import { MetricCard } from "@/components/admin/metric-card";
 import { PageHeader } from "@/components/admin/page-header";
 import { SessionOverviewTable } from "@/components/admin/session-tables";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { bangkokSessionMonth } from "@/lib/sessionMonth";
 import { loadSessionOverview } from "@/lib/services/platformAiSessionService";
 
 export default async function SessionOverviewPage() {
-  const overview = await loadSessionOverview(bangkokSessionMonth(new Date()));
+  const overview = await loadSessionOverview();
   return (
     <>
       <PageHeader title="Platform Overview" description="ภาพรวม tenant และยอด AI session ที่ใช้ไปแล้ว" />
