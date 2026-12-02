@@ -55,6 +55,46 @@ describe("consumeRateLimit", () => {
   });
 });
 
+describe("consumeRateLimit rolling span", () => {
+  const windowMs = PARTNER_RATE_LIMIT_WINDOW_MS;
+
+  function acceptedAt(max: number, times: number[]): number[] {
+    let bucket: Parameters<typeof consumeRateLimit>[0];
+    const accepted: number[] = [];
+    for (const now of times) {
+      const result = consumeRateLimit(bucket, max, windowMs, now);
+      bucket = result.bucket;
+      if (result.ok) accepted.push(now);
+    }
+    return accepted;
+  }
+
+  function assertSpanCap(accepted: number[], max: number): void {
+    for (const start of accepted) {
+      const count = accepted.filter((time) => time >= start && time <= start + windowMs).length;
+      expect(count).toBeLessThanOrEqual(max);
+    }
+  }
+
+  it("keeps one company code at 10 accepts in any 60 second span across the reset", () => {
+    const max = PARTNER_RATE_LIMIT_MAX_PER_COMPANY_CODE;
+    const times = [0, ...Array(9).fill(59_999), ...Array(10).fill(60_000)];
+    const accepted = acceptedAt(max, times);
+
+    expect(accepted.filter((time) => time === 60_000).length).toBe(0);
+    assertSpanCap(accepted, max);
+  });
+
+  it("keeps one address at 30 accepts in any 60 second span across the reset", () => {
+    const max = PARTNER_RATE_LIMIT_MAX_PER_IP;
+    const times = [1_000, ...Array(29).fill(60_999), ...Array(30).fill(61_000)];
+    const accepted = acceptedAt(max, times);
+
+    expect(accepted.filter((time) => time === 61_000).length).toBe(0);
+    assertSpanCap(accepted, max);
+  });
+});
+
 describe("partnerRateLimitAddress", () => {
   const clientHeaders = {
     "x-forwarded-for": "203.0.113.1, 10.1.1.1",
