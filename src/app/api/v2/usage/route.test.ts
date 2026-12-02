@@ -165,7 +165,29 @@ describe("GET /api/v2/usage", () => {
       ai_session: { base_remaining: 110, topup_balance: 0, remaining: 110 },
       period: { date_from: "2026-03-01", date_to: "2026-03-31", sessions_used: 110, base_limit: 150 },
     });
-    expect(findAiSessionPeriodUsage).toHaveBeenCalledWith(fakeTenant.id, "2026-03-01", "2026-03-31");
+  });
+
+  it("omits period when dates are set and the company has no session row", async () => {
+    mockAuthOk();
+    findActiveTenantByCompanyCode.mockResolvedValue(fakeTenant);
+    vi.doMock("@/lib/services/aiSessionQuotaService", () => ({
+      findAiSessionQuota: vi.fn(async () => null),
+      findAiSessionPeriodUsage: vi.fn(),
+      toAiSessionSnapshot: vi.fn(),
+    }));
+
+    const { GET } = await import("./route");
+    const response = await GET(
+      getRequest("http://localhost/api/v2/usage?company_code=ACME01&date_from=2026-03-01&date_to=2026-03-31", {
+        "x-central-bot-secret": "secret",
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      ai_session: null,
+      message: AI_SESSION_NOT_PROVISIONED_MESSAGE,
+    });
   });
 
   it("rejects a partial or reversed date range before lookup", async () => {

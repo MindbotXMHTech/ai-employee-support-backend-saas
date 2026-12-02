@@ -18,19 +18,18 @@ export async function findAiSessionQuota(tenantId: string) {
   return getQuota(tenantId);
 }
 
-/** Counts applied consumes in the Bangkok date range. Null means the tenant has no quota row. */
 export async function findAiSessionPeriodUsage(
   tenantId: string,
   dateFrom: string,
   dateTo: string,
-): Promise<AiSessionPeriodUsage | null> {
-  const row = await getPeriodUsage(tenantId, dateFrom, dateTo);
-  if (!row) return null;
+  fallbackBaseLimit: number,
+): Promise<AiSessionPeriodUsage> {
+  const counted = await getPeriodUsage(tenantId, dateFrom, dateTo);
   return {
     date_from: dateFrom,
     date_to: dateTo,
-    sessions_used: row.sessions_used,
-    base_limit: row.base_limit,
+    sessions_used: counted?.sessions_used ?? 0,
+    base_limit: counted?.base_limit ?? fallbackBaseLimit,
   };
 }
 

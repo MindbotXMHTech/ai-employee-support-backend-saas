@@ -39,12 +39,12 @@ export async function GET(request: NextRequest) {
   const sessionRow = await findAiSessionQuota(tenant.id);
   const period =
     usageQuery.kind === "period" && sessionRow
-      ? ((await findAiSessionPeriodUsage(tenant.id, usageQuery.dateFrom, usageQuery.dateTo)) ?? {
-          date_from: usageQuery.dateFrom,
-          date_to: usageQuery.dateTo,
-          sessions_used: 0,
-          base_limit: sessionRow.base_limit,
-        })
+      ? await findAiSessionPeriodUsage(
+          tenant.id,
+          usageQuery.dateFrom,
+          usageQuery.dateTo,
+          sessionRow.base_limit,
+        )
       : null;
   return NextResponse.json(toAiSessionUsageResponse(sessionRow, period));
 }
