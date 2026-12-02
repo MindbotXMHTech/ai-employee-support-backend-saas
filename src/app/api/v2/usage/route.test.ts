@@ -200,6 +200,35 @@ describe("GET /api/v2/usage", () => {
     expect(findActiveTenantByCompanyCode).not.toHaveBeenCalled();
   });
 
+  it.each(["date_from=", "date_to=", "date_from=&date_to="])(
+    "rejects a supplied empty date (%s) before lookup",
+    async (query) => {
+      mockAuthOk();
+      vi.doMock("@/lib/services/aiSessionQuotaService", () => ({
+        findAiSessionQuota: vi.fn(),
+        findAiSessionPeriodUsage: vi.fn(),
+        toAiSessionSnapshot: vi.fn(),
+      }));
+
+      const { GET } = await import("./route");
+      const response = await GET(
+        getRequest(`http://localhost/api/v2/usage?company_code=ACME01&${query}`, {
+          "x-central-bot-secret": "secret",
+        }),
+      );
+
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toEqual({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "date_from and date_to must both be set or both be omitted",
+        },
+      });
+      expect(findActiveTenantByCompanyCode).not.toHaveBeenCalled();
+    },
+  );
+
   it("rejects a bad central bot secret before lookup", async () => {
     const findAiSessionQuota = vi.fn();
     vi.doMock("@/lib/api/auth", () => ({

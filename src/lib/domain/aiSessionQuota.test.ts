@@ -60,7 +60,14 @@ describe("parseUsageQuery", () => {
 
   it("treats omitted dates as the live balance", () => {
     expect(parseUsageQuery(params(""))).toEqual({ kind: "live" });
-    expect(parseUsageQuery(params("date_from=&date_to="))).toEqual({ kind: "live" });
+  });
+
+  it("rejects a blank date that was sent", () => {
+    const message = "date_from and date_to must both be set or both be omitted";
+    for (const query of ["date_from=", "date_to=", "date_from=&date_to=", "date_from=%20&date_to=%20"]) {
+      const result = parseUsageQuery(params(query));
+      expect(result).toEqual({ kind: "invalid", message });
+    }
   });
 
   it("accepts an inclusive calendar range", () => {

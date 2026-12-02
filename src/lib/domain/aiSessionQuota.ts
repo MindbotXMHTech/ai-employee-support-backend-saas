@@ -96,16 +96,18 @@ function isUsageDay(value: string): boolean {
   );
 }
 
-/** Both dates absent is the live balance. One date, a bad day, or a reversed range is invalid. */
+const BOTH_DATES_MESSAGE = "date_from and date_to must both be set or both be omitted";
+
+/** Both parameters absent is the live balance. A blank value is not absent. */
 export function parseUsageQuery(params: { get(name: string): string | null }): UsageQuery {
-  const dateFrom = params.get("date_from")?.trim() ?? "";
-  const dateTo = params.get("date_to")?.trim() ?? "";
-  if (dateFrom === "" && dateTo === "") return { kind: "live" };
+  const rawFrom = params.get("date_from");
+  const rawTo = params.get("date_to");
+  if (rawFrom === null && rawTo === null) return { kind: "live" };
+
+  const dateFrom = rawFrom?.trim() ?? "";
+  const dateTo = rawTo?.trim() ?? "";
   if (dateFrom === "" || dateTo === "") {
-    return {
-      kind: "invalid",
-      message: "date_from and date_to must both be set or both be omitted",
-    };
+    return { kind: "invalid", message: BOTH_DATES_MESSAGE };
   }
   if (!isUsageDay(dateFrom) || !isUsageDay(dateTo)) {
     return { kind: "invalid", message: "Invalid date_from or date_to; use YYYY-MM-DD" };
