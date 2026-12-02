@@ -6,6 +6,7 @@ import {
   PARTNER_RATE_LIMIT_MAX_PER_COMPANY_CODE,
   PARTNER_RATE_LIMIT_MAX_PER_IP,
   PARTNER_RATE_LIMIT_WINDOW_MS,
+  type RateLimitBucket,
 } from "./partnerRateLimitLogic";
 import {
   checkPartnerProvisionRateLimit,
@@ -16,42 +17,53 @@ describe("consumeRateLimit", () => {
   const windowMs = PARTNER_RATE_LIMIT_WINDOW_MS;
   const max = 3;
 
-  it("creates a new bucket when none exists", () => {
-    const result = consumeRateLimit(undefined, max, windowMs, 1000);
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.bucket).toEqual({ count: 1, resetAt: 1000 + windowMs });
-    }
+  it("accepts the first request", () => {
+    expect(consumeRateLimit(undefined, max, windowMs, 1000).ok).toBe(true);
   });
 
-  it("creates a new bucket when window expired", () => {
-    const result = consumeRateLimit({ count: 3, resetAt: 500 }, max, windowMs, 1000);
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.bucket.count).toBe(1);
-      expect(result.bucket.resetAt).toBe(1000 + windowMs);
-    }
-  });
-
-  it("increments count within window", () => {
+  it("accepts a later request inside the span while under the cap", () => {
     const first = consumeRateLimit(undefined, max, windowMs, 1000);
     expect(first.ok).toBe(true);
     if (!first.ok) return;
 
-    const second = consumeRateLimit(first.bucket, max, windowMs, 1100);
-    expect(second.ok).toBe(true);
-    if (second.ok) {
-      expect(second.bucket.count).toBe(2);
-      expect(second.bucket.resetAt).toBe(first.bucket.resetAt);
-    }
+    expect(consumeRateLimit(first.bucket, max, windowMs, 1100).ok).toBe(true);
   });
 
-  it("rejects when max exceeded", () => {
-    const result = consumeRateLimit({ count: 3, resetAt: 5000 }, max, windowMs, 1000);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.retryAfterSec).toBe(4);
+  it("rejects when the span is full and waits until the oldest hit leaves", () => {
+    let bucket: RateLimitBucket | undefined;
+    for (let i = 0; i < max; i += 1) {
+      const step = consumeRateLimit(bucket, max, windowMs, 1_000);
+      expect(step.ok).toBe(true);
+      if (step.ok) bucket = step.bucket;
     }
+
+    const blocked = consumeRateLimit(bucket, max, windowMs, 1_000);
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) expect(blocked.retryAfterSec).toBe(61);
+
+    const opened = consumeRateLimit(blocked.bucket, max, windowMs, 1_000 + windowMs + 1);
+    expect(opened.ok).toBe(true);
+  });
+
+  it("does not store a rejected request", () => {
+    let bucket: RateLimitBucket | undefined;
+    for (let i = 0; i < max; i += 1) {
+      const step = consumeRateLimit(bucket, max, windowMs, 1_000);
+      expect(step.ok).toBe(true);
+      if (step.ok) bucket = step.bucket;
+    }
+
+    const blocked = consumeRateLimit(bucket, max, windowMs, 2_000);
+    expect(blocked.ok).toBe(false);
+
+    let opened = 0;
+    let current = blocked.bucket;
+    for (let i = 0; i < max; i += 1) {
+      const step = consumeRateLimit(current, max, windowMs, 1_000 + windowMs + 1);
+      if (step.ok) opened += 1;
+      current = step.bucket;
+    }
+    expect(opened).toBe(max);
   });
 });
 
@@ -59,7 +71,7 @@ describe("consumeRateLimit rolling span", () => {
   const windowMs = PARTNER_RATE_LIMIT_WINDOW_MS;
 
   function acceptedAt(max: number, times: number[]): number[] {
-    let bucket: Parameters<typeof consumeRateLimit>[0];
+    let bucket: RateLimitBucket | undefined;
     const accepted: number[] = [];
     for (const now of times) {
       const result = consumeRateLimit(bucket, max, windowMs, now);
