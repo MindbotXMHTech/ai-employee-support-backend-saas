@@ -133,6 +133,73 @@ describe("GET /api/v2/usage", () => {
     expect(findActiveTenantByCompanyCode).not.toHaveBeenCalled();
   });
 
+  it("returns period usage for a dashboard range without spending a unit", async () => {
+    mockAuthOk();
+    findActiveTenantByCompanyCode.mockResolvedValue(fakeTenant);
+    const findAiSessionPeriodUsage = vi.fn(async () => ({
+      date_from: "2026-03-01",
+      date_to: "2026-03-31",
+      sessions_used: 110,
+      base_limit: 150,
+    }));
+    vi.doMock("@/lib/services/aiSessionQuotaService", () => ({
+      findAiSessionQuota: vi.fn(async () => ({
+        base_limit: 150,
+        base_used: 40,
+        topup_balance: 0,
+        updated_at: "2026-03-31T00:00:00.000Z",
+      })),
+      findAiSessionPeriodUsage,
+      toAiSessionSnapshot: vi.fn(),
+    }));
+
+    const { GET } = await import("./route");
+    const response = await GET(
+      getRequest("http://localhost/api/v2/usage?company_code=ACME01&date_from=2026-03-01&date_to=2026-03-31", {
+        "x-central-bot-secret": "secret",
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      ai_session: { base_remaining: 110, topup_balance: 0, remaining: 110 },
+      period: { date_from: "2026-03-01", date_to: "2026-03-31", sessions_used: 110, base_limit: 150 },
+    });
+    expect(findAiSessionPeriodUsage).toHaveBeenCalledWith(fakeTenant.id, "2026-03-01", "2026-03-31");
+  });
+
+  it("rejects a partial or reversed date range before lookup", async () => {
+    mockAuthOk();
+    vi.doMock("@/lib/services/aiSessionQuotaService", () => ({
+      findAiSessionQuota: vi.fn(),
+      findAiSessionPeriodUsage: vi.fn(),
+      toAiSessionSnapshot: vi.fn(),
+    }));
+
+    const { GET } = await import("./route");
+    const oneDate = await GET(
+      getRequest("http://localhost/api/v2/usage?company_code=ACME01&date_from=2026-03-01", {
+        "x-central-bot-secret": "secret",
+      }),
+    );
+    const reversed = await GET(
+      getRequest("http://localhost/api/v2/usage?company_code=ACME01&date_from=2026-04-01&date_to=2026-03-01", {
+        "x-central-bot-secret": "secret",
+      }),
+    );
+
+    expect(oneDate.status).toBe(400);
+    await expect(oneDate.json()).resolves.toEqual({
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "date_from and date_to must both be set or both be omitted",
+      },
+    });
+    expect(reversed.status).toBe(400);
+    expect(findActiveTenantByCompanyCode).not.toHaveBeenCalled();
+  });
+
   it("rejects a bad central bot secret before lookup", async () => {
     const findAiSessionQuota = vi.fn();
     vi.doMock("@/lib/api/auth", () => ({

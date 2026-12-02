@@ -169,6 +169,8 @@ To test chat in Postman:
 
 `POST /api/v2/chat` spends one AI session. Send `company_code` and `event_id` with header `x-central-bot-secret`. It does not accept `workflow_token`, `user_id`, or `message`, and it does not call the model.
 
+`GET /api/v2/usage?company_code=` uses the same header and returns the live balance `{ ai_session: { base_remaining, topup_balance, remaining } }`. Add `date_from` and `date_to` (`YYYY-MM-DD`, both or neither) to also return `period: { date_from, date_to, sessions_used, base_limit }` for that Asia/Bangkok range. `sessions_used` counts applied consumes. `base_limit` is the latest applied `set_base` or `reset_base` before the range ends, or the current quota base when none exists. Omitting the dates leaves the body without `period`.
+
 ## Environment Variables
 
 Required for a real Supabase/OpenAI environment:
