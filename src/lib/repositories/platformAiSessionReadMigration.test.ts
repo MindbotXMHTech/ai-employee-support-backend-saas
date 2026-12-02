@@ -5,14 +5,14 @@ import { describe, expect, it } from "vitest";
 
 const migrationPath = join(
   dirname(fileURLToPath(import.meta.url)),
-  "../../../supabase/migrations/0012_platform_ai_session_reads.sql",
+  "../../../supabase/migrations/0013_platform_ai_session_reads.sql",
 );
 
 function stripComments(sql: string): string {
   return sql.replace(/--.*$/gm, "");
 }
 
-describe("0012_platform_ai_session_reads", () => {
+describe("0013_platform_ai_session_reads", () => {
   const lower = stripComments(readFileSync(migrationPath, "utf8")).toLowerCase();
 
   it("reads the quota and event tables through security definer functions", () => {
