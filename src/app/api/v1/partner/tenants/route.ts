@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { checkPartnerProvisionRateLimit, readPartnerRateLimitAddress } from "@/lib/api/partnerRateLimit";
+import { takePartnerAddressBudget, takePartnerCompanyCodeBudget } from "@/lib/api/partnerProvisionBudget";
 import { TENANT_PROVISION_SECRET_HEADER, validateTenantProvisionSecret } from "@/lib/api/tenantProvisionAuth";
 import { partnerProvisionTenantSchema } from "@/lib/validation/partnerProvision";
 import { env } from "@/lib/env";
@@ -23,6 +23,9 @@ export async function POST(request: NextRequest) {
       { status: 503 },
     );
   }
+
+  const addressLimit = takePartnerAddressBudget(request, "Too many provisioning requests.");
+  if (addressLimit) return addressLimit;
 
   if (!validateTenantProvisionSecret(request.headers.get(TENANT_PROVISION_SECRET_HEADER))) {
     return NextResponse.json(
@@ -49,16 +52,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const rateLimit = checkPartnerProvisionRateLimit({
-    ip: readPartnerRateLimitAddress(request.headers),
-    companyCode: parsed.data.company_code,
-  });
-  if (!rateLimit.ok) {
-    return NextResponse.json(
-      { error: { code: "RATE_LIMITED", message: "Too many provisioning requests." } },
-      { status: 429, headers: { "Retry-After": String(rateLimit.retryAfterSec) } },
-    );
-  }
+  const codeLimit = takePartnerCompanyCodeBudget(
+    request,
+    parsed.data.company_code,
+    "Too many provisioning requests.",
+  );
+  if (codeLimit) return codeLimit;
 
   try {
     const result = await createPartnerTenantOnboarding({
