@@ -1,6 +1,6 @@
 /** Pure sliding-window rate limit step — testable without module-level Map state. */
 
-export type RateLimitBucket = { count: number; resetAt: number };
+export type RateLimitBucket = { hits: number[] };
 
 export type RateLimitConsumeResult =
   | { ok: true; bucket: RateLimitBucket }
@@ -12,20 +12,19 @@ export function consumeRateLimit(
   windowMs: number,
   now: number,
 ): RateLimitConsumeResult {
-  if (!existing || now >= existing.resetAt) {
-    return { ok: true, bucket: { count: 1, resetAt: now + windowMs } };
-  }
-  if (existing.count >= max) {
+  const hits = (existing?.hits ?? [])
+    .filter((hit) => now - hit <= windowMs)
+    .sort((left, right) => left - right);
+  const oldest = hits[0];
+  if (oldest !== undefined && hits.length >= max) {
     return {
       ok: false,
-      bucket: existing,
-      retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+      bucket: { hits },
+      retryAfterSec: Math.max(1, Math.ceil((oldest + windowMs + 1 - now) / 1000)),
     };
   }
-  return {
-    ok: true,
-    bucket: { count: existing.count + 1, resetAt: existing.resetAt },
-  };
+  const next = [...hits, now].sort((left, right) => left - right);
+  return { ok: true, bucket: { hits: next } };
 }
 
 export type PartnerAddressPlatform = "vercel" | "untrusted";
