@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { AI_SESSION_NOT_PROVISIONED_MESSAGE, checkAiSessionQuota, computeSessionAvailability, parseUsageQuery, toAiSessionSnapshot, toAiSessionUsageBody, toAiSessionUsageResponse } from "./aiSessionQuota";
+import { AI_SESSION_NOT_PROVISIONED_MESSAGE, checkAiSessionQuota, computeSessionAvailability, parseUsageQuery, sessionsUsed, toAiSessionSnapshot, toAiSessionUsageBody, toAiSessionUsageResponse } from "./aiSessionQuota";
+
+describe("sessionsUsed", () => {
+  it("adds base spends and topup spends", () => {
+    expect(sessionsUsed({ base_used: 4, topup_used: 2 })).toBe(6);
+  });
+
+  it("stays zero when nothing has been spent", () => {
+    expect(sessionsUsed({ base_used: 0, topup_used: 0 })).toBe(0);
+  });
+});
 
 describe("computeSessionAvailability", () => {
   it("returns zeros when every counter is zero", () => {

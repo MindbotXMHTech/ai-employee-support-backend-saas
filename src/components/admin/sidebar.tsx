@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { LogoutButton } from "@/components/admin/logout-button";
+import { PlatformMeterSwitch } from "@/components/admin/platform-meter-switch";
 import { cn } from "@/lib/utils";
 
 const companyLinks = [
@@ -34,6 +35,13 @@ const platformLinks = [
   { href: "/platform/usage", label: "Platform Usage", icon: Activity },
   { href: "/platform/model-pricing", label: "Model Pricing", icon: SlidersHorizontal },
   { href: "/platform/audit-logs", label: "Audit Logs", icon: FileText },
+];
+
+const sessionLinks = [
+  { href: "/platform/sessions", label: "Platform Overview", icon: Gauge },
+  { href: "/platform/sessions/tenants", label: "Tenants", icon: Users },
+  { href: "/platform/sessions/usage", label: "Platform Usage", icon: Activity },
+  { href: "/platform/sessions/audit-logs", label: "Audit Logs", icon: FileText },
 ];
 
 export function AdminSidebar() {
@@ -61,10 +69,10 @@ export function MobileAdminNav() {
 
 function AdminNavigation({ closeOnNavigate = false }: { closeOnNavigate?: boolean }) {
   const pathname = usePathname();
+  const isSession = pathname === "/platform/sessions" || pathname.startsWith("/platform/sessions/");
   const isPlatform = pathname.startsWith("/platform");
-  const links = isPlatform ? platformLinks : companyLinks;
-  const title = isPlatform ? "Platform Admin" : "Company Admin";
-  const homeHref = isPlatform ? "/platform" : "/dashboard";
+  const links = isSession ? sessionLinks : isPlatform ? platformLinks : companyLinks;
+  const homeHref = isSession ? "/platform/sessions" : isPlatform ? "/platform" : "/dashboard";
 
   return (
     <>
@@ -74,7 +82,13 @@ function AdminNavigation({ closeOnNavigate = false }: { closeOnNavigate?: boolea
         </Link>
       </div>
       <nav className="space-y-1 p-4">
-        <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">{title}</p>
+        {isPlatform ? (
+          <div className="pb-2">
+            <PlatformMeterSwitch closeOnNavigate={closeOnNavigate} />
+          </div>
+        ) : (
+          <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Company Admin</p>
+        )}
         {links.map((link) => {
           const Icon = link.icon;
           const active = pathname === link.href || (link.href !== homeHref && pathname.startsWith(link.href));
