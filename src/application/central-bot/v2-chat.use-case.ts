@@ -1,8 +1,7 @@
 import {
   AI_SESSION_NOT_PROVISIONED_MESSAGE,
-  toAiSessionUsageBody,
-  type AiSessionConsumeEventResult,
-  type AiSessionUsageBody,
+  toAiSessionSnapshot,
+  type AiSessionSnapshot,
 } from "@/lib/domain/aiSessionQuota";
 import { consumeAiSessionEvent } from "@/lib/services/aiSessionQuotaService";
 
@@ -16,7 +15,10 @@ type CentralBotV2ErrorBody = {
 
 export type CentralBotV2ChatSpendOutcome = "applied" | "replayed" | "exhausted" | "not_provisioned";
 
-export type CentralBotV2ChatSuccessBody = AiSessionUsageBody & {
+export type CentralBotV2ChatSuccessBody = (
+  | { ai_session: null; message: string }
+  | { ai_session: AiSessionSnapshot }
+) & {
   outcome: CentralBotV2ChatSpendOutcome;
 };
 
@@ -64,14 +66,6 @@ export async function executeCentralBotV2Chat(
 
   return {
     statusCode: 200,
-    body: { ...toAiSessionUsageBody(countersOf(spent)), outcome: spent.outcome },
-  };
-}
-
-function countersOf(spent: AiSessionConsumeEventResult) {
-  return {
-    base_limit: spent.base_limit,
-    base_used: spent.base_used,
-    topup_balance: spent.topup_balance,
+    body: { ai_session: toAiSessionSnapshot(spent), outcome: spent.outcome },
   };
 }
