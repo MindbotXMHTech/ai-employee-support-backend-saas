@@ -26,7 +26,7 @@ describe("aiSessionQuotaRepository", () => {
 
   it("returns the quota row", async () => {
     const rpc = vi.fn(async () => ({
-      data: [{ base_limit: 8, base_used: 2, topup_balance: 1, updated_at: UPDATED_AT }],
+      data: [{ base_limit: 8, base_used: 2, topup_balance: 1, topup_used: 3, updated_at: UPDATED_AT }],
       error: null,
     }));
     const { getQuota } = await loadRepository(rpc);
@@ -35,9 +35,20 @@ describe("aiSessionQuotaRepository", () => {
       base_limit: 8,
       base_used: 2,
       topup_balance: 1,
+      topup_used: 3,
       updated_at: UPDATED_AT,
     });
     expect(rpc).toHaveBeenCalledWith("get_ai_session_quota", { tenant_id: TENANT_ID });
+  });
+
+  it.each([undefined, -1, 1.5, "3"])("rejects a quota row with topup_used %s", async (topupUsed) => {
+    const rpc = vi.fn(async () => ({
+      data: [{ base_limit: 8, base_used: 2, topup_balance: 1, topup_used: topupUsed, updated_at: UPDATED_AT }],
+      error: null,
+    }));
+    const { getQuota } = await loadRepository(rpc);
+
+    await expect(getQuota(TENANT_ID)).rejects.toThrow("Invalid topup_used");
   });
 
   it("returns null when the tenant has no quota row", async () => {
@@ -267,7 +278,7 @@ describe("aiSessionQuotaRepository", () => {
 
   it("rejects a quota row without updated_at", async () => {
     const rpc = vi.fn(async () => ({
-      data: [{ base_limit: 1, base_used: 0, topup_balance: 0 }],
+      data: [{ base_limit: 1, base_used: 0, topup_balance: 0, topup_used: 0 }],
       error: null,
     }));
     const { getQuota } = await loadRepository(rpc);

@@ -19,6 +19,7 @@ The function returns a table.
 | `base_limit` | `integer` | Stored base ceiling. |
 | `base_used` | `integer` | Stored base sessions already spent. |
 | `topup_balance` | `integer` | Stored topup sessions still available. |
+| `topup_used` | `integer` | Stored topup sessions already spent. |
 | `updated_at` | `timestamptz` | Stored `updated_at`. |
 
 When the tenant has no row, the function returns no row.
@@ -49,7 +50,7 @@ The function body has no other `raise`.
 
 ## Repeated calls
 
-A second call with the same `tenant_id` reads the row again. It does not change `base_limit`, `base_used`, `topup_balance`, or `updated_at`. It does not record that it ran.
+A second call with the same `tenant_id` reads the row again. It does not change `base_limit`, `base_used`, `topup_balance`, `topup_used`, or `updated_at`. It does not record that it ran.
 
 ## Transaction and concurrency
 
@@ -63,13 +64,13 @@ The body schema-qualifies `public.tenant_ai_session_quota`.
 
 The migration does not name the function owner. ยังไม่พบข้อมูลยืนยัน of the owner role.
 
-`supabase/migrations/0008_tenant_ai_session_quota.sql` revokes all privileges on this function from `public`, `anon`, and `authenticated`, then grants `execute` to `service_role`.
+`supabase/migrations/0014_get_ai_session_quota_topup_used.sql` revokes all privileges on this function from `public`, `anon`, and `authenticated`, then grants `execute` to `service_role`.
 
-The same migration enables row level security on `public.tenant_ai_session_quota` and creates no policy. It also revokes all table privileges from `public`, `anon`, `authenticated`, and `service_role`.
+`supabase/migrations/0008_tenant_ai_session_quota.sql` enables row level security on `public.tenant_ai_session_quota` and creates no policy. It also revokes all table privileges from `public`, `anon`, `authenticated`, and `service_role`.
 
 ## Source
 
-`supabase/migrations/0008_tenant_ai_session_quota.sql` defines the function. No later migration in this repository replaces it.
+`supabase/migrations/0008_tenant_ai_session_quota.sql` is the original definition. `supabase/migrations/0014_get_ai_session_quota_topup_used.sql` drops and recreates the function so the return row adds `topup_used`. The body is otherwise the 0008 body.
 
 ## Change history
 
