@@ -316,7 +316,7 @@ paths:
           description: Active company code. Trimmed and uppercased before lookup.
       responses:
         "200":
-          description: AI session snapshot, or a notice that the session row does not exist yet.
+          description: AI session balance, or a notice that the session row does not exist yet.
           content:
             application/json:
               schema:
@@ -1382,6 +1382,34 @@ components:
             applied spent one session for this event_id. replayed means this event_id already
             spent. exhausted and not_provisioned did not spend and released the event_id.
 
+    AiSessionUsageBalance:
+      type: object
+      required: [base, topup, remaining]
+      properties:
+        base:
+          type: object
+          required: [limit, used, remaining]
+          properties:
+            limit:
+              type: integer
+            used:
+              type: integer
+            remaining:
+              type: integer
+              description: max(limit - used, 0).
+        topup:
+          type: object
+          required: [used, remaining]
+          description: Topup has no limit.
+          properties:
+            used:
+              type: integer
+            remaining:
+              type: integer
+        remaining:
+          type: integer
+          description: base.remaining + topup.remaining.
+
     UsageV2Response:
       type: object
       required: [ai_session]
@@ -1389,7 +1417,7 @@ components:
         ai_session:
           nullable: true
           allOf:
-            - $ref: "#/components/schemas/AiSessionSnapshot"
+            - $ref: "#/components/schemas/AiSessionUsageBalance"
         message:
           type: string
           example: Session has not been provisioned yet

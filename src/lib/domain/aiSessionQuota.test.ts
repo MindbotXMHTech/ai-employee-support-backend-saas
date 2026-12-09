@@ -134,34 +134,59 @@ describe("checkAiSessionQuota", () => {
     });
   });
 
-  it("maps counters to the usage snapshot without spending", () => {
-    expect(toAiSessionUsageBody({ base_limit: 10, base_used: 4, topup_balance: 3 })).toEqual({
-      ai_session: { base_remaining: 6, topup_balance: 3, remaining: 9 },
-    });
-    expect(
-      toAiSessionUsageResponse(
-        { base_limit: 150, base_used: 40, topup_balance: 0 },
-        { date_from: "2026-03-01", date_to: "2026-03-31", sessions_used: 110, base_limit: 150 },
-      ),
-    ).toEqual({
-      ai_session: { base_remaining: 110, topup_balance: 0, remaining: 110 },
-      period: { date_from: "2026-03-01", date_to: "2026-03-31", sessions_used: 110, base_limit: 150 },
-    });
-    expect(
-      toAiSessionUsageResponse(null, {
-        date_from: "2026-03-01",
-        date_to: "2026-03-31",
-        sessions_used: 110,
-        base_limit: 150,
-      }),
-    ).toEqual({
-      ai_session: null,
-      message: AI_SESSION_NOT_PROVISIONED_MESSAGE,
-    });
+  it("keeps the chat snapshot shape", () => {
     expect(toAiSessionSnapshot({ base_limit: 10, base_used: 4, topup_balance: 3 })).toEqual({
       base_remaining: 6,
       topup_balance: 3,
       remaining: 9,
+    });
+  });
+});
+
+describe("toAiSessionUsageResponse", () => {
+  const march = { date_from: "2026-03-01", date_to: "2026-03-31", sessions_used: 110, base_limit: 150 };
+
+  it("reports base and topup limit, used, and remaining without a period", () => {
+    const body = toAiSessionUsageBody({ base_limit: 10, base_used: 4, topup_used: 1, topup_balance: 3 });
+    expect(body).toEqual({
+      ai_session: {
+        base: { limit: 10, used: 4, remaining: 6 },
+        topup: { used: 1, remaining: 3 },
+        remaining: 9,
+      },
+    });
+    expect(body).not.toHaveProperty("period");
+  });
+
+  it("attaches the period unchanged next to the live balance", () => {
+    expect(
+      toAiSessionUsageResponse({ base_limit: 150, base_used: 40, topup_used: 0, topup_balance: 0 }, march),
+    ).toEqual({
+      ai_session: {
+        base: { limit: 150, used: 40, remaining: 110 },
+        topup: { used: 0, remaining: 0 },
+        remaining: 110,
+      },
+      period: march,
+    });
+  });
+
+  it("floors base remaining at zero and leaves only the topup remainder", () => {
+    expect(
+      toAiSessionUsageBody({ base_limit: 4, base_used: 9, topup_used: 2, topup_balance: 3 }),
+    ).toEqual({
+      ai_session: {
+        base: { limit: 4, used: 9, remaining: 0 },
+        topup: { used: 2, remaining: 3 },
+        remaining: 3,
+      },
+    });
+  });
+
+  it("says not provisioned for a missing row even when a period was asked", () => {
+    expect(toAiSessionUsageResponse(null, march)).toEqual({
+      ai_session: null,
+      message: AI_SESSION_NOT_PROVISIONED_MESSAGE,
     });
   });
 });
