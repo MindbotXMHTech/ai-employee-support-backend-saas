@@ -18,6 +18,8 @@ import {
 
 const POSTGRES_INT_MAX = 2_147_483_647;
 
+type AiSessionWrittenQuota = Omit<AiSessionQuota, "topup_used">;
+
 const RPC = {
   getQuota: "get_ai_session_quota",
   upsertQuota: "upsert_ai_session_quota",
@@ -56,8 +58,8 @@ export async function getQuota(tenantId: string): Promise<AiSessionQuota | null>
   return parseQuotaRow(onlyRow(rows));
 }
 
-export async function upsertQuota(tenantId: string): Promise<AiSessionQuota> {
-  return parseQuotaRow(onlyRow(rowsOf(await callRpc(RPC.upsertQuota, { tenant_id: tenantId }))));
+export async function upsertQuota(tenantId: string): Promise<AiSessionWrittenQuota> {
+  return parseWrittenRow(onlyRow(rowsOf(await callRpc(RPC.upsertQuota, { tenant_id: tenantId }))));
 }
 
 export async function consumeSessionEvent(input: {
@@ -86,22 +88,22 @@ export async function consumeSession(tenantId: string): Promise<AiSessionConsume
   return parseConsumeRow(onlyRow(rows));
 }
 
-export async function setBase(tenantId: string, baseLimit: number): Promise<AiSessionQuota> {
-  return parseQuotaRow(
+export async function setBase(tenantId: string, baseLimit: number): Promise<AiSessionWrittenQuota> {
+  return parseWrittenRow(
     onlyRow(
       rowsOf(await callRpc(RPC.setBase, { tenant_id: tenantId, new_base_limit: baseLimit })),
     ),
   );
 }
 
-export async function addTopup(tenantId: string, amount: number): Promise<AiSessionQuota> {
-  return parseQuotaRow(
+export async function addTopup(tenantId: string, amount: number): Promise<AiSessionWrittenQuota> {
+  return parseWrittenRow(
     onlyRow(rowsOf(await callRpc(RPC.addTopup, { tenant_id: tenantId, amount }))),
   );
 }
 
-export async function resetBase(tenantId: string, baseLimit?: number): Promise<AiSessionQuota> {
-  return parseQuotaRow(
+export async function resetBase(tenantId: string, baseLimit?: number): Promise<AiSessionWrittenQuota> {
+  return parseWrittenRow(
     onlyRow(
       rowsOf(
         await callRpc(RPC.resetBase, {
@@ -227,6 +229,11 @@ function parsePartnerOpOutcome(value: unknown): PartnerAiSessionOpOutcome {
 }
 
 function parseQuotaRow(value: unknown): AiSessionQuota {
+  const row = recordOf(value);
+  return { ...parseWrittenRow(row), topup_used: parseCounter(row.topup_used, "topup_used") };
+}
+
+function parseWrittenRow(value: unknown): AiSessionWrittenQuota {
   const row = recordOf(value);
   if (typeof row.updated_at !== "string" || row.updated_at.length === 0) {
     throw new Error("Invalid updated_at");

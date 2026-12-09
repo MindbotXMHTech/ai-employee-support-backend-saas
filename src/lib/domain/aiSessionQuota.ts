@@ -44,7 +44,11 @@ export interface AiSessionQuotaCounters {
   topup_balance: number;
 }
 
-export interface AiSessionQuota extends AiSessionQuotaCounters {
+export interface AiSessionUsageCounters extends AiSessionQuotaCounters {
+  topup_used: number;
+}
+
+export interface AiSessionQuota extends AiSessionUsageCounters {
   updated_at: string;
 }
 
