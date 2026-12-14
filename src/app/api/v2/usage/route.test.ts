@@ -28,7 +28,6 @@ describe("GET /api/v2/usage", () => {
     const findAiSessionQuota = vi.fn(async () => null);
     vi.doMock("@/lib/services/aiSessionQuotaService", () => ({
       findAiSessionQuota,
-      toAiSessionSnapshot: vi.fn(),
     }));
 
     const { GET } = await import("./route");
@@ -47,7 +46,7 @@ describe("GET /api/v2/usage", () => {
     expect(findAiSessionQuota).toHaveBeenCalledWith(fakeTenant.id);
   });
 
-  it("returns the AI session snapshot without spending a unit", async () => {
+  it("returns the AI session balance without spending a unit", async () => {
     mockAuthOk();
     findActiveTenantByCompanyCode.mockResolvedValue(fakeTenant);
     const consumeAiSession = vi.fn();
@@ -56,14 +55,10 @@ describe("GET /api/v2/usage", () => {
         base_limit: 10,
         base_used: 4,
         topup_balance: 2,
+        topup_used: 1,
         updated_at: "2026-11-05T00:00:00.000Z",
       })),
       consumeAiSession,
-      toAiSessionSnapshot: (row: { base_limit: number; base_used: number; topup_balance: number }) => ({
-        base_remaining: Math.max(row.base_limit - row.base_used, 0),
-        topup_balance: row.topup_balance,
-        remaining: Math.max(row.base_limit - row.base_used, 0) + row.topup_balance,
-      }),
     }));
 
     const { GET } = await import("./route");
@@ -75,7 +70,11 @@ describe("GET /api/v2/usage", () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
-      ai_session: { base_remaining: 6, topup_balance: 2, remaining: 8 },
+      ai_session: {
+        base: { limit: 10, used: 4, remaining: 6 },
+        topup: { used: 1, remaining: 2 },
+        remaining: 8,
+      },
     });
     expect(consumeAiSession).not.toHaveBeenCalled();
     expect(findActiveTenantByCompanyCode).toHaveBeenCalledWith("ACME01");
@@ -87,7 +86,6 @@ describe("GET /api/v2/usage", () => {
     const findAiSessionQuota = vi.fn();
     vi.doMock("@/lib/services/aiSessionQuotaService", () => ({
       findAiSessionQuota,
-      toAiSessionSnapshot: vi.fn(),
     }));
 
     const { GET } = await import("./route");
@@ -109,7 +107,6 @@ describe("GET /api/v2/usage", () => {
     mockAuthOk();
     vi.doMock("@/lib/services/aiSessionQuotaService", () => ({
       findAiSessionQuota: vi.fn(),
-      toAiSessionSnapshot: vi.fn(),
     }));
 
     const { GET } = await import("./route");
@@ -147,10 +144,10 @@ describe("GET /api/v2/usage", () => {
         base_limit: 150,
         base_used: 40,
         topup_balance: 0,
+        topup_used: 0,
         updated_at: "2026-03-31T00:00:00.000Z",
       })),
       findAiSessionPeriodUsage,
-      toAiSessionSnapshot: vi.fn(),
     }));
 
     const { GET } = await import("./route");
@@ -162,7 +159,11 @@ describe("GET /api/v2/usage", () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
-      ai_session: { base_remaining: 110, topup_balance: 0, remaining: 110 },
+      ai_session: {
+        base: { limit: 150, used: 40, remaining: 110 },
+        topup: { used: 0, remaining: 0 },
+        remaining: 110,
+      },
       period: { date_from: "2026-03-01", date_to: "2026-03-31", sessions_used: 110, base_limit: 150 },
     });
   });
@@ -173,7 +174,6 @@ describe("GET /api/v2/usage", () => {
     vi.doMock("@/lib/services/aiSessionQuotaService", () => ({
       findAiSessionQuota: vi.fn(async () => null),
       findAiSessionPeriodUsage: vi.fn(),
-      toAiSessionSnapshot: vi.fn(),
     }));
 
     const { GET } = await import("./route");
@@ -195,7 +195,6 @@ describe("GET /api/v2/usage", () => {
     vi.doMock("@/lib/services/aiSessionQuotaService", () => ({
       findAiSessionQuota: vi.fn(),
       findAiSessionPeriodUsage: vi.fn(),
-      toAiSessionSnapshot: vi.fn(),
     }));
 
     const { GET } = await import("./route");
@@ -229,7 +228,6 @@ describe("GET /api/v2/usage", () => {
       vi.doMock("@/lib/services/aiSessionQuotaService", () => ({
         findAiSessionQuota: vi.fn(),
         findAiSessionPeriodUsage: vi.fn(),
-        toAiSessionSnapshot: vi.fn(),
       }));
 
       const { GET } = await import("./route");
@@ -267,7 +265,6 @@ describe("GET /api/v2/usage", () => {
     }));
     vi.doMock("@/lib/services/aiSessionQuotaService", () => ({
       findAiSessionQuota,
-      toAiSessionSnapshot: vi.fn(),
     }));
 
     const { GET } = await import("./route");

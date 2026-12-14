@@ -44,7 +44,11 @@ export interface AiSessionQuotaCounters {
   topup_balance: number;
 }
 
-export interface AiSessionQuota extends AiSessionQuotaCounters {
+export interface AiSessionUsageCounters extends AiSessionQuotaCounters {
+  topup_used: number;
+}
+
+export interface AiSessionQuota extends AiSessionUsageCounters {
   updated_at: string;
 }
 
@@ -77,10 +81,17 @@ export function computeSessionAvailability(counters: AiSessionQuotaCounters): Se
 /** Returned by GET /api/v2/usage and POST /api/v2/chat when the tenant has no AI-session row. */
 export const AI_SESSION_NOT_PROVISIONED_MESSAGE = "Session has not been provisioned yet";
 
-/** JSON shape returned to chat and usage callers. A missing row is not this object. */
+/** JSON shape returned to chat callers. A missing row is not this object. */
 export interface AiSessionSnapshot {
   base_remaining: number;
   topup_balance: number;
+  remaining: number;
+}
+
+/** JSON shape returned by GET /api/v2/usage. Topup has no limit. */
+export interface AiSessionUsageBalance {
+  base: { limit: number; used: number; remaining: number };
+  topup: { used: number; remaining: number };
   remaining: number;
 }
 
@@ -93,8 +104,8 @@ export interface AiSessionPeriodUsage {
 
 export type AiSessionUsageBody =
   | { ai_session: null; message: string }
-  | { ai_session: AiSessionSnapshot }
-  | { ai_session: AiSessionSnapshot; period: AiSessionPeriodUsage };
+  | { ai_session: AiSessionUsageBalance }
+  | { ai_session: AiSessionUsageBalance; period: AiSessionPeriodUsage };
 
 export type UsageQuery =
   | { kind: "live" }
@@ -141,19 +152,24 @@ export function parseUsageQuery(params: { get(name: string): string | null }): U
 
 /** Same body as GET /api/v2/usage. A missing row is null. A period is attached only when asked and the row exists. */
 export function toAiSessionUsageResponse(
-  row: AiSessionQuotaCounters | null,
+  row: AiSessionUsageCounters | null,
   period: AiSessionPeriodUsage | null,
 ): AiSessionUsageBody {
   if (row === null) {
     return { ai_session: null, message: AI_SESSION_NOT_PROVISIONED_MESSAGE };
   }
-  const aiSession = toAiSessionSnapshot(row);
+  const availability = computeSessionAvailability(row);
+  const aiSession: AiSessionUsageBalance = {
+    base: { limit: row.base_limit, used: row.base_used, remaining: availability.baseRemaining },
+    topup: { used: row.topup_used, remaining: availability.topupRemaining },
+    remaining: availability.remaining,
+  };
   if (period === null) return { ai_session: aiSession };
   return { ai_session: aiSession, period };
 }
 
 /** Live balance. Counters are not spent here. */
-export function toAiSessionUsageBody(row: AiSessionQuotaCounters | null): AiSessionUsageBody {
+export function toAiSessionUsageBody(row: AiSessionUsageCounters | null): AiSessionUsageBody {
   return toAiSessionUsageResponse(row, null);
 }
 
